@@ -1,0 +1,234 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Q3 — 시간대별 이벤트 추이",
+      "type": "timeseries",
+      "datasource": { "uid": "postgresql-events" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawSql": "SELECT $__timeGroup(occurred_at, '1h') AS time, event_type AS metric, COUNT(*) AS value FROM events WHERE $__timeFilter(occurred_at) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "fillOpacity": 10,
+            "showPoints": "never"
+          },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Q1 — 이벤트 타입별 횟수",
+      "type": "barchart",
+      "datasource": { "uid": "postgresql-events" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 9 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT event_type, COUNT(*) AS cnt FROM events WHERE $__timeFilter(occurred_at) GROUP BY event_type ORDER BY cnt DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {},
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
+        "xTickLabelRotation": 0,
+        "legend": { "displayMode": "hidden", "placement": "bottom", "showLegend": false }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Q4 — 에러 비율 (%)",
+      "type": "stat",
+      "datasource": { "uid": "postgresql-events" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 9 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT ROUND(100.0 * COUNT(*) FILTER (WHERE event_type = 'error')::numeric / NULLIF(COUNT(*), 0), 2) AS error_rate_pct FROM events WHERE $__timeFilter(occurred_at)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 5 },
+              { "color": "red", "value": 10 }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Q7 — 지연 분포 (occurred_at vs received_at)",
+      "type": "barchart",
+      "datasource": { "uid": "postgresql-events" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 9 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "WITH t AS (SELECT CASE WHEN received_at - occurred_at < INTERVAL '5 seconds' THEN 'normal' WHEN received_at - occurred_at < INTERVAL '1 hour' THEN 'delayed' ELSE 'bulk' END AS delay_category, COUNT(*) AS cnt FROM events WHERE $__timeFilter(occurred_at) GROUP BY 1) SELECT delay_category, cnt FROM t ORDER BY CASE delay_category WHEN 'normal' THEN 1 WHEN 'delayed' THEN 2 WHEN 'bulk' THEN 3 END"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": {},
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "auto",
+        "showValue": "auto",
+        "stacking": "none",
+        "legend": { "displayMode": "hidden", "placement": "bottom", "showLegend": false }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Q5 — 사이트별 Funnel 전환율",
+      "type": "table",
+      "datasource": { "uid": "postgresql-events" },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 17 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "WITH funnel AS (SELECT site_id, COUNT(*) FILTER (WHERE event_type = 'page_view') AS pv, COUNT(*) FILTER (WHERE event_type = 'class_view') AS cv, COUNT(*) FILTER (WHERE event_type = 'payment_completed') AS pay FROM events WHERE $__timeFilter(occurred_at) GROUP BY site_id) SELECT site_id, pv, cv, pay, ROUND(100.0 * cv / NULLIF(pv, 0), 2) AS pv_to_cv_pct, ROUND(100.0 * pay / NULLIF(cv, 0), 2) AS cv_to_pay_pct FROM funnel ORDER BY pay DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "custom": { "align": "auto", "displayMode": "auto" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "options": { "showHeader": true }
+    },
+    {
+      "id": 6,
+      "title": "Q6 — 쿠폰 할인 효과",
+      "type": "table",
+      "datasource": { "uid": "postgresql-events" },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 17 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT CASE WHEN payload->>'coupon_code' IS NOT NULL THEN 'with_coupon' ELSE 'no_coupon' END AS coupon_used, COUNT(*) AS orders, ROUND(AVG((payload->>'amount')::numeric), 0) AS avg_amount, ROUND(AVG((payload->>'original_price')::numeric - (payload->>'amount')::numeric), 0) AS avg_discount FROM events WHERE event_type = 'payment_completed' AND $__timeFilter(occurred_at) GROUP BY coupon_used"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "custom": { "align": "auto", "displayMode": "auto" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "options": { "showHeader": true }
+    },
+    {
+      "id": 7,
+      "title": "Q2 — Top 활성 유저 (10명)",
+      "type": "table",
+      "datasource": { "uid": "postgresql-events" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 26 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT user_id, COUNT(*) AS event_count FROM events WHERE user_id IS NOT NULL AND $__timeFilter(occurred_at) GROUP BY user_id ORDER BY event_count DESC LIMIT 10"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "custom": { "align": "auto", "displayMode": "auto" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "options": { "showHeader": true }
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["event-log", "liveklass"],
+  "templating": { "list": [] },
+  "time": { "from": "now-7d", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Event Log Pipeline",
+  "uid": "event-log-pipeline",
+  "version": 2,
+  "weekStart": ""
+}
