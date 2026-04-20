@@ -1,13 +1,17 @@
-__pycache__/
-*.pyc
-.env
-.venv/
-venv/
-*.egg-info/
-dist/
+# Gradle
+.gradle/
 build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
 .idea/
+*.iml
 .vscode/
-*.log
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Logs
+*.log
 CLAUDE.md
